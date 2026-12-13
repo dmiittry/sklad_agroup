@@ -13,7 +13,8 @@ void main() {
     final controller = WarehouseController(store);
     await tester.pumpWidget(WarehouseApp(controller));
     expect(find.text('Войти'), findsOneWidget);
-    expect(find.text('Адрес сайта'), findsOneWidget);
+    expect(find.text('Адрес сайта'), findsNothing);
+    expect(find.text('Логин'), findsOneWidget);
     expect(find.textContaining('Первый вход'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

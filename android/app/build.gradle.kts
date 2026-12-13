@@ -1,3 +1,13 @@
+import java.io.FileInputStream
+import java.util.Properties
+
+// Ключ подписи выпуска хранится вне репозитория (решение владельца 13.12.2026): тот же ключ
+// компании, что у «Портала» и кассы столовой (~/.agroup-secrets/portal-android.properties).
+// Путь можно переопределить через STOREKEEPER_KEY_PROPERTIES.
+val releaseKeyFile = file(System.getenv("STOREKEEPER_KEY_PROPERTIES")
+    ?: "${System.getProperty("user.home")}/.agroup-secrets/portal-android.properties")
+val releaseKey = Properties().apply { if (releaseKeyFile.exists()) load(FileInputStream(releaseKeyFile)) }
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -30,11 +40,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseKey.isNotEmpty()) {
+            create("release") {
+                storeFile = file(releaseKey.getProperty("storeFile"))
+                storePassword = releaseKey.getProperty("storePassword")
+                keyAlias = releaseKey.getProperty("keyAlias")
+                keyPassword = releaseKey.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Только локальная проверка release-режима. Промышленный выпуск
-            // требует ключа владельца и отдельной конфигурации подписи.
-            signingConfig = signingConfigs.getByName("debug")
+            // Без файла ключа — отладочная подпись (такой APK на сайт не выкладывать).
+            signingConfig = if (releaseKey.isNotEmpty()) signingConfigs.getByName("release")
+                            else signingConfigs.getByName("debug")
         }
     }
 }

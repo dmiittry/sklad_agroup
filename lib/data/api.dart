@@ -18,6 +18,13 @@ class DependencyPending extends ApiError {
   final String commandId;
 }
 
+/// Адрес сайта постоянный (решение владельца 13.12.2026): кладовщик его не вводит.
+/// SERVER_URL — только для локального тестового стенда при сборке (--dart-define).
+const siteUrl = String.fromEnvironment(
+  'SERVER_URL',
+  defaultValue: 'https://agroup14.ru',
+);
+
 Uri serverUri(String text) {
   final uri = Uri.tryParse(text.trim());
   if (uri == null ||

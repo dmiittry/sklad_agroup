@@ -5,11 +5,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'data/api.dart' show siteUrl;
 import 'data/controller.dart';
 import 'data/app_info.dart';
 import 'data/notifications.dart';
 import 'data/background_sync.dart';
 import 'data/store.dart';
+import 'ui/app_update_ui.dart';
 import 'ui/operation.dart';
 import 'ui/swipe_refresh.dart';
 import 'ui/part.dart';
@@ -40,14 +42,23 @@ class WarehouseApp extends StatefulWidget {
 
 class _WarehouseAppState extends State<WarehouseApp> {
   WarehouseController get controller => widget.controller;
-  final navigator = GlobalKey<NavigatorState>();
+  final navigator = AppUpdateUi.navigatorKey;
   late final AppLifecycleListener lifecycle;
   @override
   void initState() {
     super.initState();
+    // Обновление с сайта: проверка после первого кадра и при возвращении в приложение.
+    AppUpdateUi.busy = () => controller.syncing;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(AppUpdateUi.autoCheck()),
+    );
     lifecycle = AppLifecycleListener(
-      onStateChange: (state) =>
-          controller.setForeground(state == AppLifecycleState.resumed),
+      onStateChange: (state) {
+        controller.setForeground(state == AppLifecycleState.resumed);
+        if (state == AppLifecycleState.resumed) {
+          unawaited(AppUpdateUi.autoCheck());
+        }
+      },
     );
   }
 
@@ -108,12 +119,6 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final server = TextEditingController(
-    text: const String.fromEnvironment(
-      'SERVER_URL',
-      defaultValue: 'https://agroup14.ru',
-    ),
-  );
   final username = TextEditingController();
   final password = TextEditingController();
   String error = '';
@@ -125,7 +130,7 @@ class _LoginPageState extends State<LoginPage> {
       error = '';
     });
     try {
-      await widget.c.login(server.text, username.text, password.text);
+      await widget.c.login(siteUrl, username.text, password.text);
       password.clear();
     } catch (e) {
       if (mounted) setState(() => error = '$e');
@@ -136,7 +141,6 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   void dispose() {
-    server.dispose();
     username.dispose();
     password.dispose();
     super.dispose();
@@ -200,15 +204,6 @@ class _LoginPageState extends State<LoginPage> {
                             : Icons.visibility_off_outlined,
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: server,
-                  keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
-                    labelText: 'Адрес сайта',
-                    prefixIcon: Icon(Icons.language),
                   ),
                 ),
                 if (error.isNotEmpty)
@@ -1229,6 +1224,10 @@ class _HomePageState extends State<HomePage> {
                         : 'Версия недоступна')
                   : '${snapshot.data!.version} (сборка ${snapshot.data!.build})',
             ),
+            trailing: TextButton(
+              onPressed: () => AppUpdateUi.manualCheck(context),
+              child: const Text('Обновления'),
+            ),
           ),
         ),
       ),
@@ -1434,12 +1433,6 @@ class _HomePageState extends State<HomePage> {
         child: Text(
           'Открытый справочник может не содержать запчасть. Это не ошибка сохранения на сайт. Бренд из справочника записывается в комментарий; производитель заполняется вручную.',
           style: TextStyle(color: Colors.black54, fontSize: 13),
-        ),
-      ),
-      Card(
-        child: ListTile(
-          title: const Text('Сервер'),
-          subtitle: Text('${c.session?['server']}'),
         ),
       ),
       const SizedBox(height: 16),

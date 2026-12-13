@@ -1,7 +1,7 @@
 name: agroup_storekeeper
 description: Рабочее место кладовщика А-групп с автономной базой и фотографиями.
 publish_to: none
-version: 0.5.0+3008
+version: 0.6.0+3009
 environment:
   sdk: '>=3.13.0 <4.0.0'
 dependencies:
@@ -20,6 +20,8 @@ dependencies:
   image_picker: ^1.2.1
   workmanager: ^0.10.10
   flutter_local_notifications: 22.3.2
+  http: ^1.7.0
+  open_filex: ^5.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

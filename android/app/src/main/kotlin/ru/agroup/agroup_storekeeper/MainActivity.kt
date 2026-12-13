@@ -4,6 +4,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -43,6 +44,38 @@ class MainActivity : FlutterActivity(), EventChannel.StreamHandler {
                 result.success(mapOf("version" to (info.versionName ?: ""), "build" to code.toString(), "package" to packageName))
             }
         }
+        // Обновление с сайта: номер установленной сборки и можно ли ставить APK самому.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "agroup_storekeeper/app_update").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "info" -> try {
+                    result.success(updateInfo())
+                } catch (e: Exception) {
+                    result.error("info", e.message, null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+    private fun updateInfo(): Map<String, Any?> {
+        val pm = packageManager
+        val info: PackageInfo = if (Build.VERSION.SDK_INT >= 33) {
+            pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+        }
+        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+        val declared = info.requestedPermissions?.contains("android.permission.REQUEST_INSTALL_PACKAGES") == true
+        val canInstall = Build.VERSION.SDK_INT < 26 || pm.canRequestPackageInstalls()
+        return mapOf(
+            "versionCode" to code,
+            "versionName" to info.versionName,
+            "selfUpdate" to declared,
+            "canInstall" to canInstall,
+        )
     }
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
         sink = events
